@@ -14,10 +14,9 @@ public class Main {
     public static void main(String[] args) {
 
         Reminder reminder = new Reminder(manager, 1000, event -> {
-            System.out.println("\n>>> НАПОМИНАНИЕ: [" + event.getId() + "] "
-                    + event.getDescription()
-                    + " | до " + Event.formatTime(event.getEndEvent()));
-            System.out.print("Ваш выбор: ");
+            System.out.println("\n\n>>> НАПОМИНАНИЕ <<<");
+            System.out.println(event);
+            System.out.print("\nВаш выбор: ");
         });
 
         reminder.start();
@@ -50,23 +49,23 @@ public class Main {
                         break;
 
                     case "5":
-                        showFiltered(1, "Предстоящие задачи");
+                        showFiltered(TaskFilter.UPCOMING, "Предстоящие задачи");
                         break;
 
                     case "6":
-                        showFiltered(2, "Активные задачи");
+                        showFiltered(TaskFilter.ACTIVE, "Активные задачи");
                         break;
 
                     case "7":
-                        showFiltered(3, "Завершённые задачи");
+                        showFiltered(TaskFilter.FINISHED, "Завершённые задачи");
                         break;
 
                     case "8":
-                        showFiltered(4, "Повторяющиеся задачи");
+                        showFiltered(TaskFilter.REPEATING, "Повторяющиеся задачи");
                         break;
 
                     case "9":
-                        showFiltered(5, "Задачи на сегодня");
+                        showFiltered(TaskFilter.TODAY, "Задачи на сегодня");
                         break;
 
                     case "0":
@@ -82,7 +81,7 @@ public class Main {
         }
 
         reminder.stop();
-        System.out.println("Программа завершена.");
+        System.out.println("\nПрограмма завершена.");
     }
 
     private static void printMenu() {
@@ -103,8 +102,18 @@ public class Main {
     private static void addTask() {
         System.out.println("\n-+- ДОБАВЛЕНИЕ ЗАДАЧИ +-+");
 
-        System.out.print("Описание: ");
-        String description = scanner.nextLine();
+        String description;
+
+        while (true) {
+            System.out.print("Описание: ");
+            description = scanner.nextLine().trim();
+
+            if (!description.isEmpty()) {
+                break;
+            }
+
+            System.out.println("Описание не может быть пустым!");
+        }
 
         LocalDateTime start = readDate("Время начала (dd.MM.yyyy HH:mm): ");
         LocalDateTime end = readDate("Время окончания (dd.MM.yyyy HH:mm): ");
@@ -123,7 +132,8 @@ public class Main {
                 mode
         );
 
-        System.out.println("Задача успешно добавлена!");
+
+        System.out.println("\nЗадача успешно добавлена!");
         System.out.println("ID задачи: " + event.getId());
     }
 
@@ -139,10 +149,11 @@ public class Main {
             return;
         }
 
-        System.out.println("Текущее описание: " + event.getDescription());
+        System.out.println("\nТекущая задача:");
+        showTasks(new Event[]{event});
 
-        System.out.print("Новое описание (Enter — без изменений): ");
-        String description = scanner.nextLine();
+        System.out.print("\nНовое описание (Enter — без изменений): ");
+        String description = scanner.nextLine().trim();
 
         if (!description.isEmpty()) {
             event.setDescription(description);
@@ -163,19 +174,22 @@ public class Main {
                     Event.toMillis(start),
                     Event.toMillis(end)
             );
+
+            event.setNotified(false);
         }
 
         System.out.print("Изменить повторение? (д/н): ");
 
         if (scanner.nextLine().equalsIgnoreCase("д")) {
             event.setRepeatMode(readRepeatMode());
+            event.setNotified(false);
         }
 
         System.out.println("Задача обновлена!");
     }
 
     private static void deleteTask() {
-        System.out.println("\n+-+ УДАЛЕНИЕ ЗАДАЧИ -+-");
+        System.out.println("\n-+- УДАЛЕНИЕ ЗАДАЧИ -+-");
 
         int id = readInt("Введите ID задачи: ");
 
@@ -187,14 +201,14 @@ public class Main {
     }
 
     private static void showAllTasks() {
-        System.out.println("\n+-+ ВСЕ ЗАДАЧИ -+-");
+        System.out.println("\n-+- ВСЕ ЗАДАЧИ -+-");
         showTasks(manager.getAllSorted());
     }
 
-    private static void showFiltered(int code, String title) {
-        System.out.println("\n--- " + title + " ---");
+    private static void showFiltered(TaskFilter filter, String title) {
+        System.out.println("\n-+- " + title + " -+-");
 
-        showTasks(manager.filter(code, System.currentTimeMillis()));
+        showTasks(manager.filter(filter, System.currentTimeMillis()));
     }
 
     private static void showTasks(Event[] events) {
@@ -206,8 +220,7 @@ public class Main {
         long now = System.currentTimeMillis();
 
         for (Event event : events) {
-            System.out.println("-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-");
-
+            System.out.println("\n-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-");
             System.out.println("ID: " + event.getId());
             System.out.println("Описание: " + event.getDescription());
 
@@ -218,13 +231,45 @@ public class Main {
                     + Event.formatTime(event.getEndEvent()));
 
             System.out.println("Статус: "
-                    + event.getStatus(now).getTitle());
+                    + getStatusTitle(event.getStatus(now)));
 
             System.out.println("Повторение: "
-                    + event.getRepeatMode().getTitle());
+                    + getRepeatModeTitle(event.getRepeatMode()));
+
+            System.out.println("Уведомление отправлено: "
+                    + (event.isNotified() ? "Да" : "Нет"));
         }
 
-        System.out.println("-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-");
+        System.out.println("\n-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-");
+    }
+
+    private static String getStatusTitle(TaskStatus status) {
+        switch (status) {
+            case UPCOMING:
+                return "Предстоящая";
+            case ACTIVE:
+                return "Активная";
+            case FINISHED:
+                return "Завершённая";
+            default:
+                return "Неизвестный статус";
+        }
+    }
+
+
+    private static String getRepeatModeTitle(RepeatMode mode) {
+        switch (mode) {
+            case NONE:
+                return "Без повторения";
+            case MINUTELY:
+                return "Каждую минуту";
+            case HOURLY:
+                return "Каждый час";
+            case DAILY:
+                return "Каждый день";
+            default:
+                return "Неизвестный режим";
+        }
     }
 
     private static RepeatMode readRepeatMode() {
@@ -258,11 +303,11 @@ public class Main {
             String input = scanner.nextLine();
 
             try {
-                return LocalDateTime.parse(input,
-                        Event.FORMATTER
-                );
+                return LocalDateTime.parse(input, Event.FORMATTER);
             } catch (DateTimeParseException e) {
-                System.out.println("Неверный формат! Пример: 15.12.2026 14:30");
+                System.out.println(
+                        "Неверный формат! Пример: 15.12.2026 14:30"
+                );
             }
         }
     }
@@ -279,3 +324,5 @@ public class Main {
         }
     }
 }
+
+
